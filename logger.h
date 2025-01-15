@@ -58,17 +58,6 @@ typedef struct
     uint32_t f;
 } logFB;
 
-
-typedef struct
-{
-    uint32_t desc;
-    uint32_t integral_low;
-    uint32_t integral_high;
-    uint32_t ADC;
-    uint32_t DAC;
-    uint32_t B;
-} logIntegrator;
-
 volatile logRegs * loggerRegPtr();
 void loggerInit();
 uint32_t logRunning();
