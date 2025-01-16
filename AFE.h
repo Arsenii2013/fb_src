@@ -3,17 +3,18 @@
 #include "main.h"
 
 typedef struct{
+    uint32_t nope_0;
     uint32_t dds_freq;
     uint32_t ph_adj_desired_phase;
     uint32_t ph_adj_pre_delay_time;
     uint32_t ph_adj_work_time;
     uint32_t ph_adj_post_delay_time;
     uint32_t init_phase;
-    uint32_t nope_0[7];
+    uint32_t nope_1[9];
     uint32_t stat_reg;
     uint32_t phase;
     uint32_t freq;
-    uint32_t nope_1[16];
+    uint32_t nope_2[13];
 } DDSRegs;
 
 typedef struct{
@@ -66,7 +67,9 @@ void DDSSetupPhAdj(unsigned int ch, uint32_t phase, uint32_t pre_delay, uint32_t
 void DDSStartPhAdj(unsigned int ch);
 int  DDSReadyPhAdj(unsigned int ch);
 uint32_t DDSGetFreq(unsigned int ch);
-uint32_t DDSGetInitPhase(unsigned int ch);
+uint32_t DDSGetPhase(unsigned int ch);
+float    DDSGetFreqHz(unsigned int ch);
+float    DDSGetPhaseRad(unsigned int ch);
 
 int AFEDDS_SYNC(void*);
 int AFEEvent(uint32_t event, void*);

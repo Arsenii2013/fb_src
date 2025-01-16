@@ -3,19 +3,22 @@
 #include "scr.h"
 #include "ev_seq.h"
 
+#define M_PI           3.14159265358979323846  /* pi */
+
 static volatile AFERegs * REGS_BASE_AFE = (AFERegs *)0x40001800;
 //volatile AFERegs * REGS_BASE_AFE = (AFERegs *)0x10000000;
 static struct{
     int32_t Mx;
     int32_t My;
-} IternalAFEData = {0, 0};
+    uint32_t inited;
+} IternalAFEData = {0, 0, 0};
 
 void MFMPrintRegs(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     TM_PRINTF("ctrl: %x stat: %x ch0: %x ch1: %x\n\r", regs->ADC.ctrl_reg, regs->ADC.stat_reg, regs->ADC.X_Sigma_I, regs->ADC.X_Sigma_Q);
 }
 
-int64_t sqrt_i64(int64_t v) {
+static int64_t sqrt_i64(int64_t v) {
     int cnt = 0;
     uint64_t b = ((uint64_t)1)<<62, q = 0, r = v;
     while (b > r) {
@@ -39,25 +42,27 @@ int32_t ADCGetX(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     int32_t sigmaI = regs->ADC.X_Sigma_I;
     int32_t sigmaQ = regs->ADC.X_Sigma_Q;
-    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
     int32_t deltaI = regs->ADC.X_Delta_I;
     int32_t deltaQ = regs->ADC.X_Delta_Q;
+    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
     int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
-    int32_t div = delta / sigma;
-    return IternalAFEData.Mx * div;
+    int64_t delta64 = (int64_t)delta << 16;
+    int32_t div = delta64 / sigma;
+    int32_t res = (int32_t)(((int64_t)IternalAFEData.Mx * (int64_t)div) >> 16);
+    return res;
 }
 int32_t ADCGetY(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     int32_t sigmaI = regs->ADC.Y_Sigma_I;
     int32_t sigmaQ = regs->ADC.Y_Sigma_Q;
-    int64_t sigmaISq = sigmaI * sigmaI;
-    int64_t sigmaQSq = sigmaQ * sigmaQ;
-    int32_t sigma  = sigmaI * sigmaI + sigmaQ * sigmaQ;
     int32_t deltaI = regs->ADC.Y_Delta_I;
     int32_t deltaQ = regs->ADC.Y_Delta_Q;
-    int32_t delta  = deltaI * deltaI + deltaQ * deltaQ;
-    int32_t div = delta / sigma;
-    return IternalAFEData.My * div;
+    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
+    int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
+    int64_t delta64 = (int64_t)delta << 16;
+    int32_t div = delta64 / sigma;
+    int32_t res = (int32_t)(((int64_t)IternalAFEData.My * (int64_t)div) >> 16);
+    return res;
 }
 
 void ADCSetMx(int32_t Mx){
@@ -68,7 +73,7 @@ void ADCSetMy(int32_t My){
 }
 
 void DDSSetFreqHz(unsigned int ch, float new_freq){ // debug, set frequency from Hz value in float
-    DDSSetFreq(ch, (new_freq / 150000000.) * (2 << 32));
+    DDSSetFreq(ch, (new_freq / 150000000.) * 0xFFFFFFFFU);
 }
 
 void DDSSetFreq(unsigned int ch, uint32_t new_freq){ // set frequency from MRF data
@@ -81,8 +86,12 @@ uint32_t DDSGetFreq(unsigned int ch){
     return regs->freq;
 }
 
+float DDSGetFreqHz(unsigned int ch){
+    return (float)DDSGetFreq(ch) / (float)0xFFFFFFFFU * 150000000.;
+}
+
 void DDSSetInitPhaseRad(unsigned int ch, float new_phase){ // debug, set initial phase from rads value in float
-    DDSSetInitPhase(ch, (new_phase / 3.1415) * (2 << 16));
+    DDSSetInitPhase(ch, (new_phase / (2*M_PI)) * 0xFFFFFFFFU);
 }
 
 void DDSSetInitPhase(unsigned int ch, uint32_t new_phase){ // set initial phase from raw data
@@ -90,9 +99,13 @@ void DDSSetInitPhase(unsigned int ch, uint32_t new_phase){ // set initial phase 
     regs->init_phase = new_phase;
 }
 
-uint32_t DDSGetInitPhase(unsigned int ch){
+uint32_t DDSGetPhase(unsigned int ch){
     DDSRegs* regs = &(((AFERegs*) REGS_BASE_AFE)->DDS[ch]);
     return regs->phase;
+}
+
+float DDSGetPhaseRad(unsigned int ch){
+    return (float)DDSGetPhase(ch) / (float)0xFFFFFFFFU * M_PI;
 }
 
 void DDSEnable(unsigned int ch){
@@ -120,7 +133,7 @@ void DDSSetupPhAdj(unsigned int ch, uint32_t phase, uint32_t pre_delay, uint32_t
 
 void DDSStartPhAdj(unsigned int ch){
     AFESysRegs* regs = &(((AFERegs*) REGS_BASE_AFE)->SYS);
-    regs->ph_adj_start = 1 << ch;
+    regs->ph_adj_start |= 1 << ch;
 }
 
 int DDSReadyPhAdj(unsigned int ch){
@@ -133,6 +146,28 @@ int AFEEvent(uint32_t event, void*){
 }
 
 int AFEDDS_SYNC(void*){
+    ADCSetMx(controlMx());
+    ADCSetMy(controlMy());
+    static uint32_t init_delay_enable = 0;
+    static uint32_t init_delay = 0;
+    uint32_t initDone_Pin = AFEInitDonePin();
+    if(!IternalAFEData.inited && initDone_Pin){
+        init_delay_enable = 1;
+    } 
+    if(IternalAFEData.inited && !initDone_Pin){
+        IternalAFEData.inited = 0;
+    }
+    if(init_delay_enable)
+        init_delay ++;
+    if(init_delay == 100000){
+        init_delay = 0;
+        AFEInit();
+        init_delay_enable = 0;
+        IternalAFEData.inited = initDone_Pin;
+    }
+    if(!IternalAFEData.inited){
+        return 0;
+    }
     return 0;
 }
 
@@ -141,13 +176,23 @@ void AFEsetNewBasePtr(AFERegs * base){
 }
 
 void AFEInit(){
+    TM_PRINTF("afe init\n\r");
+    DDSDisable(0);
+    DDSDisable(1);
+    DDSDisable(2);
+    DDSDisable(3);
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
-    ADCSetMx(1<<16); // fp 16.16
-    ADCSetMy(1<<16); // fp 16.16
-    DDSSetFreqHz(0, 1000000.); // 1 MHz
+    regs->SYS.ctrl_reg = 0;
+    DDSSetFreqHz(0, 2000000.); // 2 MHz
     DDSSetInitPhaseRad(0, 0.); // 0 rad
     DDSEnable(0);
     if(!DDSEnabled(0)){
-        TM_PRINTF("ERROR: DDS not enabled");
+        TM_PRINTF("ERROR: DDS not enabled\n\r");
+    }
+    DDSSetFreqHz(1, 2000000.); // 2 MHz
+    DDSSetInitPhaseRad(1, M_PI/2); // pi/2 rad
+    DDSEnable(1);
+    if(!DDSEnabled(1)){
+        TM_PRINTF("ERROR: DDS not enabled\n\r");
     }
 }

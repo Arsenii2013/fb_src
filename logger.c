@@ -100,7 +100,8 @@ void logg(logEntry e){
         return;
     }
     if(bankCnt[activeBank] == 0){
-        e.desc = integratorCfgConvert(regs->bankRegs[activeBank].cfg);
+        //e.desc = integratorCfgConvert(regs->bankRegs[activeBank].cfg);
+        e.desc = regs->bankRegs[activeBank].cfg;
         uint32_t sz = logEntrySize(e.desc);
         if(regs->bankRegs[activeBank].size + sz >= BANK_MAX_SIZE){
             statusLogOverflow();

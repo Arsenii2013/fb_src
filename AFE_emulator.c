@@ -20,7 +20,7 @@ static struct{
 // Assume that beam arrive at pi/4 
 // Beam current = 2 ** 14 in term of ADC code
 uint32_t waveformSigmaIQ(uint32_t usecs){
-    uint32_t sigma_amplitude_code = (2 << 14) - 1;
+    uint32_t sigma_amplitude_code = ((1 << 14) - 1) << 16;
     return (uint32_t)((float)(sigma_amplitude_code) * sinf(M_PI/4));
 }
 
@@ -30,7 +30,7 @@ uint32_t waveformSigmaIQ(uint32_t usecs){
 uint32_t waveformDeltaIQ(uint32_t usecs){
     if(!IternalEmulData.stepRunning)
         return 0;
-    uint32_t delta_amplitude_code = ((2 << 14) - 1) / 10;
+    uint32_t delta_amplitude_code = (((1 << 14) - 1) / 10) << 16;
     return (uint32_t)((float)(delta_amplitude_code) * sinf(M_PI/4));
 }
 

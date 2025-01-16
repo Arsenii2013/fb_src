@@ -18,6 +18,10 @@ void initSCR(){
     REGS_BASE_SCR->AFE_ERR = 0;
     REGS_BASE_SCR->LOG_ERR = 0;
     REGS_BASE_SCR->HP_ERR = 0;
+    REGS_BASE_SCR->MX = 0x00010000;
+    REGS_BASE_SCR->MY = 0x00010000;
+    REGS_BASE_SCR->GA = 0;
+    REGS_BASE_SCR->GI = 0;
 }
 
 volatile statusControlRegisters * SCRegPtr(){
@@ -127,4 +131,21 @@ uint32_t controlStartEv(){
 uint32_t controlStopEv(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
     return regs->STOP_EV;
+}
+
+int32_t controlMx(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->MX);
+}
+int32_t controlMy(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->MY);
+}
+int32_t controlGi(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->GI);
+}
+int32_t controlGa(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->GA);
 }

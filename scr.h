@@ -14,6 +14,10 @@ typedef struct
     uint32_t HP_ERR;
     uint32_t START_EV;
     uint32_t STOP_EV;
+    uint32_t MX;
+    uint32_t MY;
+    uint32_t GI;
+    uint32_t GA;
 } statusControlRegisters;
 
 #define SR_TIME       0
@@ -49,6 +53,11 @@ int controlDDS_SYNC(void*);
 
 uint32_t controlStartEv();
 uint32_t controlStopEv();
+
+int32_t controlMx();
+int32_t controlMy();
+int32_t controlGi();
+int32_t controlGa();
 
 void initSCR();
 volatile statusControlRegisters * SCRegPtr();
