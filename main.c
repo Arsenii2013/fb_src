@@ -2,12 +2,10 @@
 #include "PSPL.h"
 #include "logger.h"
 #include "scheduler.h"
-//#include "sin_integral_emulator.h"
 #include "AFE.h"
 #include "scr.h"
 #include "PSPL.h"
 #include "AFE_emulator.h"
-#include "ext_trig.h"
 #include "ev_seq.h"
 
 #ifdef TEST
@@ -38,57 +36,28 @@ int eventApp(uint32_t ev, void*){
     if(ev == 0){
         return 0;
     }
-    uint32_t trig_mode = trigEvSource();
-
-    if(trig_mode == TRIG_EVENT){
-        for(int i = 0; i < 4; i++){
-            if(ev == controlStartEv(i)){
-                appRunning = 1;
-            }
-            if(ev == controlStopEv(i)){
-                appRunning = 0;
-            }
-        }
-    } else if(trig_mode == TRIG_EXTERNAL){
-        if(ev == EV_INT_START){
-            appRunning = 1;
-        }
-        if(ev == EV_INT_STOP){
-            appRunning = 0;
-        }
+    if(ev == controlStartEv()){
+        appRunning = 1;
+    }
+    if(ev == controlStopEv()){
+        appRunning = 0;
     }
     return 0;
 }
 
 int DDS_SYNCApp(void*){
     if(appRunning){
-        float B = MFMGetB();
-        int64_t intergral = MFMGetIntegral();
-        int32_t ADC = MFMGetADC();
-        uint32_t DAC = MFMGetDAC();
+        int32_t X = ADCGetX();
+        int32_t Y = ADCGetY();
+        uint32_t f = DDSGetFreq(0);
+        uint32_t ph = DDSGetInitPhase(0);
 
-        logIntegrator e = {.B = *(uint32_t *)&B, .ADC = ADC, .DAC = DAC, .integral_low = intergral, .integral_high = intergral >> 32};
+        logFB e = {.sigmaX = *(uint32_t *)&X, .deltaX = *(uint32_t *)&X, .sigmaY = *(uint32_t *)&Y, .deltaY = *(uint32_t *)&Y, .f = f, .df = ph};
         //TM_PRINTF("%x, %x, %x, %x\n\r", e.B, e.ADC, e.integral_low, e.integral_high);
         logg(*(logEntry *) &e);
     }
     return 0;
 }
-
-#ifndef TEST
-int DDS_SYNCCacheInvalidate(void*){
-    //Xil_DCacheFlush();
-    Xil_DCacheInvalidateRange((intptr_t)loggerRegPtr(), sizeof(logRegs));
-    Xil_DCacheInvalidateRange((intptr_t)SCRegPtr(), sizeof(statusControlRegisters));
-    return 0;
-}
-
-int DDS_SYNCCacheFlush(void*){
-    //Xil_DCacheFlush();
-    Xil_DCacheFlushRange((intptr_t)loggerRegPtr(), sizeof(logRegs));
-    Xil_DCacheFlushRange((intptr_t)SCRegPtr(), sizeof(statusControlRegisters));
-    return 0;
-}
-#endif
 
 #ifdef TEST
 void PCIELoggerSetup(){
@@ -141,9 +110,6 @@ int main()
         #ifndef DEBUG
         {.name="print", .DDS_SYNCCallback=DDS_SYNCPrint, .eventCallback=eventPrintNZero, .appData=NULL}, 
         #endif
-        #ifndef TEST
-        //{.name="cacheInv", .DDS_SYNCCallback=DDS_SYNCCacheInvalidate, .eventCallback=NULL, .appData=NULL}, 
-        #endif
         {.name="control", .DDS_SYNCCallback=controlDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
         //{.name="print", .DDS_SYNCCallback=NULL, .eventCallback=eventPrintNZero, .appData=NULL}, 
         
@@ -151,7 +117,6 @@ int main()
         //{.name="AFEEmul", .DDS_SYNCCallback=AFEEmulDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
         {.name="app", .DDS_SYNCCallback=DDS_SYNCApp, .eventCallback=eventApp, .appData=NULL}, 
         {.name="AFE", .DDS_SYNCCallback=AFEDDS_SYNC, .eventCallback=AFEEvent, .appData=NULL}, 
-        {.name="ext", .DDS_SYNCCallback=trigDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
         #ifndef TEST
         //{.name="stop", .DDS_SYNCCallback=stopDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
         //{.name="cacheFlush", .DDS_SYNCCallback=DDS_SYNCCacheFlush, .eventCallback=NULL, .appData=NULL}, 
@@ -168,21 +133,13 @@ int main()
     clearEvents();
     #endif
 
-    //DDS_SYNCCacheInvalidate(NULL);
     while (1) {
         #ifdef TEST
         testWaitDDS_SYNC();
         testReadEvents(&ev_buff);
         #else
         waitDDS_SYNC(0);
-        
-        uint32_t src = trigEvSource();
-        if(src == TRIG_EVENT){
-            readEvents(&ev_buff);
-        } else if(src == TRIG_EXTERNAL) {
-            seqReadEvents(&ev_buff);
-            clearEvents();
-        }
+        readEvents(&ev_buff);
         #endif
 
         schedulerDDS_SYNC();
