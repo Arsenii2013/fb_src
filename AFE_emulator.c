@@ -52,7 +52,7 @@ void AFEEmulSetYWaveforms(uint32_t (*waveformSigmaI)(uint32_t), uint32_t (*wavef
 void AFEEmulInit(){
     AFERegs * base = (AFERegs *) malloc(sizeof(AFERegs));
     IternalEmulData.base = base;
-    AFEsetNewBasePtr(base);
+    AFESetNewBasePtr(base);
     base->SYS.ctrl_reg = 7;
     base->SYS.dds_ena_reg = 0xf;
     base->SYS.ph_adj_start = 0;

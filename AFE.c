@@ -11,7 +11,8 @@ static struct{
     int32_t Mx;
     int32_t My;
     uint32_t inited;
-} IternalAFEData = {0, 0, 0};
+    uint32_t post_init;
+} IternalAFEData = {0, 0, 0, 0};
 
 void MFMPrintRegs(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
@@ -36,6 +37,10 @@ static int64_t sqrt_i64(int64_t v) {
         cnt ++;
     }
     return q;
+}
+
+int32_t ADCDbgGetChannel(unsigned int ch){
+    return *((int32_t*)REGS_BASE_AFE + 2 + ch);
 }
 
 int32_t ADCGetX(){
@@ -108,14 +113,19 @@ float DDSGetPhaseRad(unsigned int ch){
     return (float)DDSGetPhase(ch) / (float)0xFFFFFFFFU * M_PI;
 }
 
-void DDSEnable(unsigned int ch){
+void DDSEnableOne(unsigned int ch){
     AFESysRegs* regs   = &(((AFERegs*) REGS_BASE_AFE)->SYS);
     regs->dds_ena_reg |= 1 << ch;
 }
 
-void DDSDisable(unsigned int ch){
+void DDSDisableOne(unsigned int ch){
     AFESysRegs* regs   = &(((AFERegs*) REGS_BASE_AFE)->SYS);
     regs->dds_ena_reg &= ~(1 << ch);
+}
+
+void DDSSetEnable(uint32_t chs){
+    AFESysRegs* regs  = &(((AFERegs*) REGS_BASE_AFE)->SYS);
+    regs->dds_ena_reg = chs;
 }
 
 int DDSEnabled(unsigned int ch){
@@ -136,6 +146,16 @@ void DDSStartPhAdj(unsigned int ch){
     regs->ph_adj_start |= 1 << ch;
 }
 
+void DDSStopPhAdj(unsigned int ch){
+    AFESysRegs* regs = &(((AFERegs*) REGS_BASE_AFE)->SYS);
+    regs->ph_adj_start &= ~(1 << ch);
+}
+
+void DDSSetPhAdj(uint32_t chs){
+    AFESysRegs* regs  = &(((AFERegs*) REGS_BASE_AFE)->SYS);
+    regs->ph_adj_start = chs;
+}
+
 int DDSReadyPhAdj(unsigned int ch){
     DDSRegs* regs = &(((AFERegs*) REGS_BASE_AFE)->DDS[ch]);
     return regs->stat_reg & 1;
@@ -151,6 +171,10 @@ int AFEDDS_SYNC(void*){
     static uint32_t init_delay_enable = 0;
     static uint32_t init_delay = 0;
     uint32_t initDone_Pin = AFEInitDonePin();
+    if(IternalAFEData.post_init){
+        AFEPostInit();
+        IternalAFEData.post_init = 0;
+    }
     if(!IternalAFEData.inited && initDone_Pin){
         init_delay_enable = 1;
     } 
@@ -162,6 +186,7 @@ int AFEDDS_SYNC(void*){
     if(init_delay == 100000){
         init_delay = 0;
         AFEInit();
+        IternalAFEData.post_init = 1;
         init_delay_enable = 0;
         IternalAFEData.inited = initDone_Pin;
     }
@@ -171,28 +196,25 @@ int AFEDDS_SYNC(void*){
     return 0;
 }
 
-void AFEsetNewBasePtr(AFERegs * base){
+void AFESetNewBasePtr(AFERegs * base){
     REGS_BASE_AFE = base;
+}
+
+void AFEPostInit(){
+    TM_PRINTF("afe post init\n\r");
+    DDSSetFreqHz(0, 2000000.); // 2 MHz
+    DDSSetInitPhaseRad(0, 0.); // 0 rad
+    DDSSetFreqHz(1, 2000000.); // 2 MHz
+    DDSSetInitPhaseRad(1, M_PI/2); // pi/2 rad
+    DDSSetEnable(0x3);
+    if(!DDSEnabled(0) || !DDSEnabled(1)){
+        TM_PRINTF("ERROR: DDS not enabled\n\r");
+    }
 }
 
 void AFEInit(){
     TM_PRINTF("afe init\n\r");
-    DDSDisable(0);
-    DDSDisable(1);
-    DDSDisable(2);
-    DDSDisable(3);
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     regs->SYS.ctrl_reg = 0;
-    DDSSetFreqHz(0, 2000000.); // 2 MHz
-    DDSSetInitPhaseRad(0, 0.); // 0 rad
-    DDSEnable(0);
-    if(!DDSEnabled(0)){
-        TM_PRINTF("ERROR: DDS not enabled\n\r");
-    }
-    DDSSetFreqHz(1, 2000000.); // 2 MHz
-    DDSSetInitPhaseRad(1, M_PI/2); // pi/2 rad
-    DDSEnable(1);
-    if(!DDSEnabled(1)){
-        TM_PRINTF("ERROR: DDS not enabled\n\r");
-    }
+    DDSSetEnable(0);
 }
