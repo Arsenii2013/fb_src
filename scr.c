@@ -6,6 +6,18 @@
 //statusControlRegisters * REGS_BASE_SCR = 0x40000000 + 0x2000;
 static volatile statusControlRegisters * REGS_BASE_SCR = (statusControlRegisters *)0x3A001000;
 
+
+#define FP_FRAC        17
+#define FP_INT         15
+#define I_OFFS_V 0.02f // Смещение нуля I в вольтах
+#define Q_OFFS_V 0.02f // Смещение нуля Q в вольтах
+#define I_GAIN_F 1.000f // Калибровачный коэффициент I в float
+#define Q_GAIN_F 1.014f // Калибровачный коэффициент Q в float
+#define I_OFFS (int32_t)((float)(I_OFFS_V / 3.3f) * (1U << (14 + FP_FRAC)))
+#define Q_OFFS (int32_t)((float)(Q_OFFS_V / 3.3f) * (1U << (14 + FP_FRAC)))
+#define I_GAIN (int32_t)(I_GAIN_F * (1 << FP_FRAC))
+#define Q_GAIN (int32_t)(Q_GAIN_F * (1 << FP_FRAC))
+
 void initSCR(){
     #ifdef TEST
         REGS_BASE_SCR = malloc(sizeof(statusControlRegisters));
@@ -18,10 +30,16 @@ void initSCR(){
     REGS_BASE_SCR->AFE_ERR = 0;
     REGS_BASE_SCR->LOG_ERR = 0;
     REGS_BASE_SCR->HP_ERR = 0;
-    REGS_BASE_SCR->MX = 0x00010000;
-    REGS_BASE_SCR->MY = 0x00010000;
+    REGS_BASE_SCR->MX = 0x3f800000;
+    REGS_BASE_SCR->MY = 0x3f800000;
     REGS_BASE_SCR->GA = 0;
     REGS_BASE_SCR->GI = 0;
+    for(int i = 0; i < 12; i ++){
+        REGS_BASE_SCR->channelCoeffs[i].offset = i % 2 == 0 ? I_OFFS : Q_OFFS;
+        REGS_BASE_SCR->channelCoeffs[i].gain = i % 2 == 0 ? I_GAIN : Q_GAIN;
+    }
+    float max_df_float = 0.5;
+    REGS_BASE_SCR->MAX_DF = *(uint32_t*)&max_df_float;
 }
 
 volatile statusControlRegisters * SCRegPtr(){
@@ -36,7 +54,7 @@ void flushIfnTEST(){
 
 void statusNotEnoughtTime(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << SR_TIME;
+    regs->SR |= 1 << HP_ERR_TIME;
     flushIfnTEST();
     #ifdef DEBUG
     TM_PRINTF("DEBUG: events were not processed in one DDS_SYNC cycle\n\r");
@@ -45,7 +63,7 @@ void statusNotEnoughtTime(){
 
 void statusOverflowEvents(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << SR_OVERFLOW;
+    regs->SR |= 1 << HP_ERR_FIFO;
     flushIfnTEST();
     #ifdef DEBUG
     TM_PRINTF("DEBUG: event fifo overflow\n\r");
@@ -54,13 +72,21 @@ void statusOverflowEvents(){
 
 void statusInvalidEvents(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << SR_INVALID;
+    regs->SR |= 1 << HP_ERR_INVALID;
     flushIfnTEST();
     #ifdef DEBUG
     TM_PRINTF("DEBUG: invalid events sequnce\n\r");
     #endif
 }
 
+void statusOwerflowDF(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    regs->SR |= 1 << HP_ERR_OWERFLOW;
+    flushIfnTEST();
+    #ifdef DEBUG
+    TM_PRINTF("DEBUG: invalid events sequnce\n\r");
+    #endif
+}
 
 int controlDDS_SYNC(void*){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
@@ -133,19 +159,37 @@ uint32_t controlStopEv(){
     return regs->STOP_EV;
 }
 
-int32_t controlMx(){
+float controlMaxDF(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(int32_t *)&(regs->MX);
+    return *(float *)&(regs->MAX_DF);
 }
-int32_t controlMy(){
+float controlMx(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(int32_t *)&(regs->MY);
+    return *(float *)&(regs->MX);
 }
-int32_t controlGi(){
+float controlMy(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(int32_t *)&(regs->GI);
+    return *(float *)&(regs->MY);
 }
-int32_t controlGa(){
+float controlGi(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(int32_t *)&(regs->GA);
+    return *(float *)&(regs->GI);
+}
+float controlGa(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(float *)&(regs->GA);
+}
+
+int32_t controlOffset(unsigned int i){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->channelCoeffs[i].offset);
+}
+int32_t controlGain(unsigned int i){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->channelCoeffs[i].gain);
+}
+
+uint32_t controlGetF(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return *(int32_t *)&(regs->F);
 }
