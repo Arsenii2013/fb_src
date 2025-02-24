@@ -66,14 +66,14 @@ void AFEEmulInit(){
 
 int AFEEmulDDS_SYNC(void *){
     AFERegs* regs = IternalEmulData.base;
-    regs->ADC.X_Sigma_I = IternalEmulData.waveformXSigmaI(IternalEmulData.timestamp_us);
-    regs->ADC.X_Sigma_Q = IternalEmulData.waveformXSigmaQ(IternalEmulData.timestamp_us);
-    regs->ADC.X_Delta_I = IternalEmulData.waveformXDeltaI(IternalEmulData.timestamp_us);
-    regs->ADC.X_Delta_Q = IternalEmulData.waveformXDeltaQ(IternalEmulData.timestamp_us);
-    regs->ADC.Y_Sigma_I = IternalEmulData.waveformYSigmaI(IternalEmulData.timestamp_us);
-    regs->ADC.Y_Sigma_Q = IternalEmulData.waveformYSigmaQ(IternalEmulData.timestamp_us);
-    regs->ADC.Y_Delta_I = IternalEmulData.waveformYDeltaI(IternalEmulData.timestamp_us);
-    regs->ADC.Y_Delta_Q = IternalEmulData.waveformYDeltaQ(IternalEmulData.timestamp_us);
+    regs->ADC.channel[0] = IternalEmulData.waveformXSigmaI(IternalEmulData.timestamp_us);
+    regs->ADC.channel[1] = IternalEmulData.waveformXSigmaQ(IternalEmulData.timestamp_us);
+    regs->ADC.channel[2] = IternalEmulData.waveformXDeltaI(IternalEmulData.timestamp_us);
+    regs->ADC.channel[3] = IternalEmulData.waveformXDeltaQ(IternalEmulData.timestamp_us);
+    regs->ADC.channel[4] = IternalEmulData.waveformYSigmaI(IternalEmulData.timestamp_us);
+    regs->ADC.channel[5] = IternalEmulData.waveformYSigmaQ(IternalEmulData.timestamp_us);
+    regs->ADC.channel[6] = IternalEmulData.waveformYDeltaI(IternalEmulData.timestamp_us);
+    regs->ADC.channel[7] = IternalEmulData.waveformYDeltaQ(IternalEmulData.timestamp_us);
     IternalEmulData.timestamp_us += DDS_SYNC_PRD;
     return 0;
 }

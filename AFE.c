@@ -2,21 +2,25 @@
 #include "PSPL.h"
 #include "scr.h"
 #include "ev_seq.h"
+#include "mrf.h"
 
 #define M_PI           3.14159265358979323846  /* pi */
+#define FP_FRAC        17
+#define FP_INT         15
+
+#define CAL
 
 static volatile AFERegs * REGS_BASE_AFE = (AFERegs *)0x40001800;
 //volatile AFERegs * REGS_BASE_AFE = (AFERegs *)0x10000000;
 static struct{
-    int32_t Mx;
-    int32_t My;
     uint32_t inited;
     uint32_t post_init;
-} IternalAFEData = {0, 0, 0, 0};
+    uint32_t DDS_freq;
+} IternalAFEData = {0, 0, 0x1b4e81b};
 
 void MFMPrintRegs(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
-    TM_PRINTF("ctrl: %x stat: %x ch0: %x ch1: %x\n\r", regs->ADC.ctrl_reg, regs->ADC.stat_reg, regs->ADC.X_Sigma_I, regs->ADC.X_Sigma_Q);
+    TM_PRINTF("ctrl: %x stat: %x ch0: %x ch1: %x\n\r", regs->ADC.ctrl_reg, regs->ADC.stat_reg, regs->ADC.channel[0], regs->ADC.channel[1]);
 }
 
 static int64_t sqrt_i64(int64_t v) {
@@ -39,42 +43,49 @@ static int64_t sqrt_i64(int64_t v) {
     return q;
 }
 
-int32_t ADCDbgGetChannel(unsigned int ch){
-    return *((int32_t*)REGS_BASE_AFE + 2 + ch);
+int32_t ADCGetChannel(unsigned int ch){
+    AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
+    int32_t raw_data = regs->ADC.channel[ch];
+    #ifndef CAL
+        return raw_data;
+    #else
+        int32_t sub_data = 0;
+        int64_t mul_data = 0;
+        sub_data = raw_data + controlOffset(ch);
+        mul_data = ((int64_t)sub_data * (int64_t)controlGain(ch)) >> FP_FRAC;
+        return (int32_t)mul_data;
+    #endif
 }
 
 int32_t ADCGetX(){
-    AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
-    int32_t sigmaI = regs->ADC.X_Sigma_I;
-    int32_t sigmaQ = regs->ADC.X_Sigma_Q;
-    int32_t deltaI = regs->ADC.X_Delta_I;
-    int32_t deltaQ = regs->ADC.X_Delta_Q;
+    int32_t deltaI = ADCGetChannel(0);
+    int32_t deltaQ = ADCGetChannel(1);
+    int32_t sigmaI = ADCGetChannel(2);
+    int32_t sigmaQ = ADCGetChannel(3);
     int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
     int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
-    int64_t delta64 = (int64_t)delta << 16;
-    int32_t div = delta64 / sigma;
-    int32_t res = (int32_t)(((int64_t)IternalAFEData.Mx * (int64_t)div) >> 16);
-    return res;
+    int64_t delta64 = (int64_t)delta << FP_FRAC;
+    int32_t div = delta64 / sigma ;
+    return div;
 }
 int32_t ADCGetY(){
-    AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
-    int32_t sigmaI = regs->ADC.Y_Sigma_I;
-    int32_t sigmaQ = regs->ADC.Y_Sigma_Q;
-    int32_t deltaI = regs->ADC.Y_Delta_I;
-    int32_t deltaQ = regs->ADC.Y_Delta_Q;
+    int32_t deltaI = ADCGetChannel(4);
+    int32_t deltaQ = ADCGetChannel(5);
+    int32_t sigmaI = ADCGetChannel(6);
+    int32_t sigmaQ = ADCGetChannel(7);
     int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
     int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
-    int64_t delta64 = (int64_t)delta << 16;
+    int64_t delta64 = (int64_t)delta << FP_FRAC;
     int32_t div = delta64 / sigma;
-    int32_t res = (int32_t)(((int64_t)IternalAFEData.My * (int64_t)div) >> 16);
-    return res;
+    return div;
 }
 
-void ADCSetMx(int32_t Mx){
-    IternalAFEData.Mx = Mx;
+float ADCGetXF(){
+    return (float)ADCGetX() / (float)(1 << FP_FRAC);
 }
-void ADCSetMy(int32_t My){
-    IternalAFEData.My = My;
+
+float ADCGetYF(){
+    return (float)ADCGetY() / (float)(1 << FP_FRAC);
 }
 
 void DDSSetFreqHz(unsigned int ch, float new_freq){ // debug, set frequency from Hz value in float
@@ -166,8 +177,6 @@ int AFEEvent(uint32_t event, void*){
 }
 
 int AFEDDS_SYNC(void*){
-    ADCSetMx(controlMx());
-    ADCSetMy(controlMy());
     static uint32_t init_delay_enable = 0;
     static uint32_t init_delay = 0;
     uint32_t initDone_Pin = AFEInitDonePin();
@@ -190,6 +199,14 @@ int AFEDDS_SYNC(void*){
         init_delay_enable = 0;
         IternalAFEData.inited = initDone_Pin;
     }
+
+    uint32_t DDS_freq = MRFReadF();
+    if(IternalAFEData.DDS_freq != DDS_freq) {
+        DDSSetFreq(0, DDS_freq);
+        DDSSetFreq(1, DDS_freq);
+        IternalAFEData.DDS_freq = DDS_freq;
+    }
+
     if(!IternalAFEData.inited){
         return 0;
     }
@@ -202,10 +219,6 @@ void AFESetNewBasePtr(AFERegs * base){
 
 void AFEPostInit(){
     TM_PRINTF("afe post init\n\r");
-    DDSSetFreqHz(0, 2000000.); // 2 MHz
-    DDSSetInitPhaseRad(0, 0.); // 0 rad
-    DDSSetFreqHz(1, 2000000.); // 2 MHz
-    DDSSetInitPhaseRad(1, M_PI/2); // pi/2 rad
     DDSSetEnable(0x3);
     if(!DDSEnabled(0) || !DDSEnabled(1)){
         TM_PRINTF("ERROR: DDS not enabled\n\r");

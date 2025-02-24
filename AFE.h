@@ -20,15 +20,7 @@ typedef struct{
 typedef struct{
     uint32_t ctrl_reg;
     uint32_t stat_reg;
-    uint32_t X_Sigma_I;
-    uint32_t X_Sigma_Q;
-    uint32_t X_Delta_I;
-    uint32_t X_Delta_Q;
-    uint32_t Y_Sigma_I;
-    uint32_t Y_Sigma_Q;
-    uint32_t Y_Delta_I;
-    uint32_t Y_Delta_Q;
-    uint32_t Reserved[4];
+    uint32_t channel[12];
     uint32_t nope_1[18];
 } ADCregs;
 
@@ -51,14 +43,11 @@ typedef struct{
     ADCregs    ADC;
 } AFERegs;
 
-int32_t ADCDbgGetChannel(unsigned int ch);
+int32_t ADCGetChannel(unsigned int ch);
 int32_t ADCGetX();
 int32_t ADCGetY();
-
-int32_t ADCGetX();
-int32_t ADCGetY();
-void    ADCSetMx(int32_t Mx); 
-void    ADCSetMy(int32_t My);
+float   ADCGetXF();
+float   ADCGetYF();
 
 void DDSSetFreqHz(unsigned int ch, float new_freq);
 void DDSSetFreq(unsigned int ch, uint32_t new_freq);
