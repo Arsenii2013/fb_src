@@ -30,6 +30,7 @@ void initSCR(){
     REGS_BASE_SCR->AFE_ERR = 0;
     REGS_BASE_SCR->LOG_ERR = 0;
     REGS_BASE_SCR->HP_ERR = 0;
+    REGS_BASE_SCR->RB = 0x3f800000;
     REGS_BASE_SCR->MX = 0x3f800000;
     REGS_BASE_SCR->MY = 0x3f800000;
     REGS_BASE_SCR->GA = 0;
@@ -189,7 +190,7 @@ int32_t controlGain(unsigned int i){
     return *(int32_t *)&(regs->channelCoeffs[i].gain);
 }
 
-uint32_t controlGetF(){
+float controlGetRB(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(int32_t *)&(regs->F);
+    return *(float *)&(regs->RB);
 }

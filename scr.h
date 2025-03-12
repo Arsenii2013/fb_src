@@ -19,8 +19,9 @@ typedef struct
     uint32_t AFE_ERR;
     uint32_t LOG_ERR;
     uint32_t HP_ERR;
-    uint32_t reserved1[2];
+    uint32_t reserved1[1];
     uint32_t MAX_DF;
+    uint32_t RB;
     uint32_t MX;
     uint32_t MY;
     uint32_t GI;
@@ -30,7 +31,6 @@ typedef struct
     uint32_t STOP_EV;
     uint32_t reserved3[3];
     calibrationCoeffs channelCoeffs[12];
-    uint32_t F;
 } statusControlRegisters;
 
 #define HP_ERR_TIME       0
@@ -76,7 +76,7 @@ float controlGi();
 float controlGa();
 int32_t controlOffset(unsigned int i);
 int32_t controlGain(unsigned int i);
-uint32_t controlGetF();
+float controlGetRB();
 
 void initSCR();
 volatile statusControlRegisters * SCRegPtr();
