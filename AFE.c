@@ -233,4 +233,6 @@ void AFEInit(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     regs->SYS.ctrl_reg = 0;
     DDSSetEnable(0);
+    DDSSetInitPhaseRad(0, 0.); // 0 rad
+    DDSSetInitPhaseRad(1, M_PI/2); // pi/2 rad
 }

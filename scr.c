@@ -4,13 +4,13 @@
 #endif
 
 //statusControlRegisters * REGS_BASE_SCR = 0x40000000 + 0x2000;
-static volatile statusControlRegisters * REGS_BASE_SCR = (statusControlRegisters *)0x3A001000;
+static volatile statusControlRegisters * REGS_BASE_SCR = (statusControlRegisters *)0xFFFC1000;
 
 
 #define FP_FRAC        17
 #define FP_INT         15
-#define I_OFFS_V 0.02f // Смещение нуля I в вольтах
-#define Q_OFFS_V 0.02f // Смещение нуля Q в вольтах
+#define I_OFFS_V -0.02f // Смещение нуля I в вольтах
+#define Q_OFFS_V -0.02f // Смещение нуля Q в вольтах
 #define I_GAIN_F 1.000f // Калибровачный коэффициент I в float
 #define Q_GAIN_F 1.014f // Калибровачный коэффициент Q в float
 #define I_OFFS (int32_t)((float)(I_OFFS_V / 3.3f) * (1U << (14 + FP_FRAC)))
