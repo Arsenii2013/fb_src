@@ -95,7 +95,7 @@ void logg(logEntry e){
     
     if(!logRunning()){
         #ifdef DEBUG
-        TM_PRINTF("ERROR: try write stopped log\n");
+        PRINTF("ERROR: try write stopped log\n");
         #endif
         return;
     }
@@ -136,7 +136,7 @@ int loggerDDS_SYNC(void*){
 
     if(running){
         if(CRStop){
-            TM_PRINTF("CRStop\n\r");
+            PRINTF("CRStop\n\r");
             regs->SR |= (1 << SR_IDLE);
             if(CRSwitch){
                 regs->SR   ^= (1 << SR_BANK);
@@ -149,7 +149,7 @@ int loggerDDS_SYNC(void*){
         }
     }else{
         if(CRStart){
-            TM_PRINTF("CRStart\n\r");
+            PRINTF("CRStart\n\r");
             regs->SR &= ~(1 << SR_IDLE);
             uint8_t activeBank = regs->SR & (1 << SR_BANK) ? 1 : 0;
             regs->bankRegs[activeBank].dcm = regs->DCM;
@@ -200,35 +200,35 @@ void printLog(){
     uint32_t esize0 = logEntrySize(desc0), esize1 = logEntrySize(desc1);
     size_t size0 = regs->bankRegs[0].size * esize0, size1 = regs->bankRegs[1].size * esize1;
 
-    TM_PRINTF("log0\n\r");
+    PRINTF("log0\n\r");
     for(size_t i = 0; i < size0; i ++){
         if(i%2 == 0){
             uint32_t data = log0[i];
-            TM_PRINTF("%lu\t", data);
+            PRINTF("%lu\t", data);
         }else {
             int32_t data = ((int32_t *)log0)[i];
-            TM_PRINTF("%d\t", data);
+            PRINTF("%d\t", data);
         }
         if(i%esize0 == esize0-1){
-            TM_PRINTF("\n\r");
+            PRINTF("\n\r");
         }
     }
 
-    TM_PRINTF("log0x64\n\r");
+    PRINTF("log0x64\n\r");
     for(size_t i = 0; i < size0 / 2; i ++){
         int64_t data = ((int64_t *)log0)[i];
-        TM_PRINTF("%lld\t", data);
+        PRINTF("%lld\t", data);
         if(i%(esize0/2) == (esize0/2)-1){
-            TM_PRINTF("\n\r");
+            PRINTF("\n\r");
         }
     }
 
-    TM_PRINTF("log1\n\r");
+    PRINTF("log1\n\r");
     for(size_t i = 0; i < size1; i ++){
         uint32_t data = log1[i];
-        TM_PRINTF("%lu\t", data);
+        PRINTF("%lu\t", data);
         if(i%esize1 == esize1-1){
-            TM_PRINTF("\n\r");
+            PRINTF("\n\r");
         }
     }
 

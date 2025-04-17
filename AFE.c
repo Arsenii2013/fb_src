@@ -20,7 +20,7 @@ static struct{
 
 void MFMPrintRegs(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
-    TM_PRINTF("ctrl: %x stat: %x ch0: %x ch1: %x\n\r", regs->ADC.ctrl_reg, regs->ADC.stat_reg, regs->ADC.channel[0], regs->ADC.channel[1]);
+    PRINTF("ctrl: %x stat: %x ch0: %x ch1: %x\n\r", regs->ADC.ctrl_reg, regs->ADC.stat_reg, regs->ADC.channel[0], regs->ADC.channel[1]);
 }
 
 static int64_t sqrt_i64(int64_t v) {
@@ -201,6 +201,9 @@ int AFEDDS_SYNC(void*){
     }
 
     uint32_t DDS_freq = MRFReadF();
+    if(DDS_freq == 0){
+        DDS_freq = 0x1b4e81b;
+    }
     if(IternalAFEData.DDS_freq != DDS_freq) {
         DDSSetFreq(0, DDS_freq);
         DDSSetFreq(1, DDS_freq);
@@ -218,15 +221,15 @@ void AFESetNewBasePtr(AFERegs * base){
 }
 
 void AFEPostInit(){
-    TM_PRINTF("afe post init\n\r");
+    PRINTF("afe post init\n\r");
     DDSSetEnable(0x3);
     if(!DDSEnabled(0) || !DDSEnabled(1)){
-        TM_PRINTF("ERROR: DDS not enabled\n\r");
+        PRINTF("ERROR: DDS not enabled\n\r");
     }
 }
 
 void AFEInit(){
-    TM_PRINTF("afe init\n\r");
+    PRINTF("afe init\n\r");
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     regs->SYS.ctrl_reg = 0;
     DDSSetEnable(0);

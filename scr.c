@@ -58,7 +58,7 @@ void statusNotEnoughtTime(){
     regs->SR |= 1 << HP_ERR_TIME;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: events were not processed in one DDS_SYNC cycle\n\r");
+    PRINTF("DEBUG: events were not processed in one DDS_SYNC cycle\n\r");
     #endif
 }
 
@@ -67,7 +67,7 @@ void statusOverflowEvents(){
     regs->SR |= 1 << HP_ERR_FIFO;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: event fifo overflow\n\r");
+    PRINTF("DEBUG: event fifo overflow\n\r");
     #endif
 }
 
@@ -76,7 +76,7 @@ void statusInvalidEvents(){
     regs->SR |= 1 << HP_ERR_INVALID;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: invalid events sequnce\n\r");
+    PRINTF("DEBUG: invalid events sequnce\n\r");
     #endif
 }
 
@@ -85,7 +85,7 @@ void statusOwerflowDF(){
     regs->SR |= 1 << HP_ERR_OWERFLOW;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: invalid events sequnce\n\r");
+    PRINTF("DEBUG: invalid events sequnce\n\r");
     #endif
 }
 
@@ -112,7 +112,7 @@ void statusLogStartStop(){
     regs->LOG_ERR |= 1 << LOG_ERR_STARTSTOP;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: LOG: start and stop in one DDS_SYNC cycle\n\r");
+    PRINTF("DEBUG: LOG: start and stop in one DDS_SYNC cycle\n\r");
     #endif
 }
 void statusLogStopStop(){
@@ -120,7 +120,7 @@ void statusLogStopStop(){
     regs->LOG_ERR |= 1 << LOG_ERR_STOPSTOP;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: LOG: try to stop stopped log\n\r");
+    PRINTF("DEBUG: LOG: try to stop stopped log\n\r");
     #endif
 }
 void statusLogStartStart(){
@@ -128,7 +128,7 @@ void statusLogStartStart(){
     regs->LOG_ERR |= 1 << LOG_ERR_STARTSTART;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: LOG: try to start running log\n\r");
+    PRINTF("DEBUG: LOG: try to start running log\n\r");
     #endif
 }
 void statusLogSwitch(){
@@ -136,7 +136,7 @@ void statusLogSwitch(){
     regs->LOG_ERR |= 1 << LOG_ERR_SWITCH;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: LOG: try to switch bank while running\n\r");
+    PRINTF("DEBUG: LOG: try to switch bank while running\n\r");
     #endif
 }
 
@@ -146,7 +146,7 @@ void statusLogOverflow(){
     regs->LOG_ERR |= 1 << LOG_ERR_OVERFLOW;
     flushIfnTEST();
     #ifdef DEBUG
-    TM_PRINTF("DEBUG: LOG: bank overflow\n\r");
+    PRINTF("DEBUG: LOG: bank overflow\n\r");
     #endif
 }
 

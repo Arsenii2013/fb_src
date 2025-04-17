@@ -17,45 +17,16 @@
 #endif
 
 int DDS_SYNCPrint(void *){
-    //TM_PRINTF("DDS_SYNC\n\r");
+    //PRINTF("DDS_SYNC\n\r");
     return 0;
 }
 int eventPrint(uint32_t ev, void *){
-    //TM_PRINTF("Event %d\n\r", ev);
+    //PRINTF("Event %d\n\r", ev);
     return 0;
 }
 int eventPrintNZero(uint32_t ev, void *){
     if(ev != 0)
-        TM_PRINTF("Event %d\n\r", ev);
-    return 0;
-}
-
-uint32_t appRunning = 0;
-
-int eventApp(uint32_t ev, void*){
-    if(ev == 0){
-        return 0;
-    }
-    if(ev == controlStartEv()){
-        appRunning = 1;
-    }
-    if(ev == controlStopEv()){
-        appRunning = 0;
-    }
-    return 0;
-}
-
-int DDS_SYNCApp(void*){
-    if(appRunning){
-        int32_t X = ADCGetX();
-        int32_t Y = ADCGetY();
-        uint32_t f = DDSGetFreq(0);
-        uint32_t ph = DDSGetInitPhase(0);
-
-        logFB e = {.sigmaX = *(uint32_t *)&X, .deltaX = *(uint32_t *)&X, .sigmaY = *(uint32_t *)&Y, .deltaY = *(uint32_t *)&Y, .f = f, .df = ph};
-        //TM_PRINTF("%x, %x, %x, %x\n\r", e.B, e.ADC, e.integral_low, e.integral_high);
-        logg(*(logEntry *) &e);
-    }
+        PRINTF("Event %d\n\r", ev);
     return 0;
 }
 
@@ -92,11 +63,12 @@ int main()
     #else
     
     init_platform();
+    PRINTF("cpu2 pwr on\n\r");
     initPStoPL();
     TM_PRINTF("start\n\r");
     #ifdef DEBUG
     volatile uint32_t tmp = readEvent();
-    TM_PRINTF("%d\n\r", tmp);
+    PRINTF("%d\n\r", tmp);
     #endif
     #endif
 
@@ -146,7 +118,7 @@ int main()
 
         uint32_t events_untill_sync = cyclicBufferReadUntillLast(&ev_buff, ev_buff_flat, 0x100);
         uint32_t sync_cnt = 0;
-        //TM_PRINTF("%d\n\r", events_untill_sync);
+        //PRINTF("%d\n\r", events_untill_sync);
         for(uint32_t i = 0; i < events_untill_sync; i++){
             schedulerEvent(ev_buff_flat[i] & 0xff);
             if(ev_buff_flat[i] & 0x100){
