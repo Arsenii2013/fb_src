@@ -33,6 +33,10 @@ typedef struct
     calibrationCoeffs channelCoeffs[12];
 } statusControlRegisters;
 
+#define SR_RUN              0
+#define SR_ERROR            2
+#define SR_INITDONE         3
+
 #define HP_ERR_TIME       0
 #define HP_ERR_FIFO       1
 #define HP_ERR_INVALID    2
@@ -46,6 +50,13 @@ typedef struct
 #define LOG_ERR_STOPSTOP    2
 #define LOG_ERR_STARTSTART  3
 #define LOG_ERR_OVERFLOW    4
+
+#define AFE_ERR_X_CURR_ZERO     0
+#define AFE_ERR_Y_CURR_ZERO     1
+#define AFE_ERR_R_CURR_ZERO     2
+
+void statusRun(uint32_t state);
+void statusAFEInitdone(uint32_t state);
 
 void statusNotEnoughtTime();
 void statusOverflowEvents();
@@ -63,6 +74,9 @@ void statusLogStopStop();
 void statusLogStartStart();
 void statusLogSwitch();
 void statusLogOverflow();
+
+void statusAFEXZero();
+void statusAFEYZero();
 
 int controlDDS_SYNC(void*);
 

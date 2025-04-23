@@ -7,6 +7,7 @@
 #define M_PI           3.14159265358979323846  /* pi */
 #define FP_FRAC        17
 #define FP_INT         15
+#define FP_EPSILON     0x00280000
 
 #define CAL
 
@@ -64,9 +65,21 @@ int32_t ADCGetX(){
     int32_t sigmaQ = ADCGetChannel(3);
     int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
     int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
+    if(sigma < FP_EPSILON){
+        statusAFEXZero();
+        return 0;
+    }
     int64_t delta64 = (int64_t)delta << FP_FRAC;
     int32_t div = delta64 / sigma ;
-    return div;
+
+    int32_t sign;
+    if((sigma > 0 && delta > 0) || (sigma < 0 && delta < 0)) {
+        sign = 1;
+    } else {
+        sign = -1;
+    }
+
+    return sign * div;
 }
 int32_t ADCGetY(){
     int32_t deltaI = ADCGetChannel(4);
@@ -75,9 +88,21 @@ int32_t ADCGetY(){
     int32_t sigmaQ = ADCGetChannel(7);
     int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
     int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
+    if(sigma < FP_EPSILON){
+        statusAFEYZero();
+        return 0;
+    }
     int64_t delta64 = (int64_t)delta << FP_FRAC;
     int32_t div = delta64 / sigma;
-    return div;
+
+    int32_t sign;
+    if((sigma > 0 && delta > 0) || (sigma < 0 && delta < 0)) {
+        sign = 1;
+    } else {
+        sign = -1;
+    }
+    
+    return sign * div;
 }
 
 float ADCGetXF(){
@@ -183,12 +208,14 @@ int AFEDDS_SYNC(void*){
     if(IternalAFEData.post_init){
         AFEPostInit();
         IternalAFEData.post_init = 0;
+        statusAFEInitdone(1);
     }
     if(!IternalAFEData.inited && initDone_Pin){
         init_delay_enable = 1;
     } 
     if(IternalAFEData.inited && !initDone_Pin){
         IternalAFEData.inited = 0;
+        statusAFEInitdone(0);
     }
     if(init_delay_enable)
         init_delay ++;
@@ -201,9 +228,9 @@ int AFEDDS_SYNC(void*){
     }
 
     uint32_t DDS_freq = MRFReadF();
-    if(DDS_freq == 0){
+    /*if(DDS_freq == 0){
         DDS_freq = 0x1b4e81b;
-    }
+    }*/
     if(IternalAFEData.DDS_freq != DDS_freq) {
         DDSSetFreq(0, DDS_freq);
         DDSSetFreq(1, DDS_freq);

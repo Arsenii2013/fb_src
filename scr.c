@@ -53,9 +53,37 @@ void flushIfnTEST(){
     #endif
 }
 
-void statusNotEnoughtTime(){
+void statusError(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << HP_ERR_TIME;
+    regs->SR |= 1 << SR_ERROR;
+    flushIfnTEST();
+    #ifdef DEBUG
+    //PRINTF("DEBUG: any error\n\r");
+    #endif
+}
+void statusRun(uint32_t state){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    if(state){
+        regs->SR |= 1 << SR_RUN;
+    }else{
+        regs->SR &= ~(1 << SR_RUN);
+    }
+    flushIfnTEST();
+}
+void statusAFEInitdone(uint32_t state){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    if(state){
+        regs->SR |= 1 << SR_INITDONE;
+    }else{
+        regs->SR &= ~(1 << SR_INITDONE);
+    }
+    flushIfnTEST();
+}
+
+void statusNotEnoughtTime(){
+    statusError();
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    regs->HP_ERR |= 1 << HP_ERR_TIME;
     flushIfnTEST();
     #ifdef DEBUG
     PRINTF("DEBUG: events were not processed in one DDS_SYNC cycle\n\r");
@@ -63,8 +91,9 @@ void statusNotEnoughtTime(){
 }
 
 void statusOverflowEvents(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << HP_ERR_FIFO;
+    regs->HP_ERR |= 1 << HP_ERR_FIFO;
     flushIfnTEST();
     #ifdef DEBUG
     PRINTF("DEBUG: event fifo overflow\n\r");
@@ -72,8 +101,9 @@ void statusOverflowEvents(){
 }
 
 void statusInvalidEvents(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << HP_ERR_INVALID;
+    regs->HP_ERR |= 1 << HP_ERR_INVALID;
     flushIfnTEST();
     #ifdef DEBUG
     PRINTF("DEBUG: invalid events sequnce\n\r");
@@ -81,8 +111,9 @@ void statusInvalidEvents(){
 }
 
 void statusOwerflowDF(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    regs->SR |= 1 << HP_ERR_OWERFLOW;
+    regs->HP_ERR |= 1 << HP_ERR_OWERFLOW;
     flushIfnTEST();
     #ifdef DEBUG
     PRINTF("DEBUG: invalid events sequnce\n\r");
@@ -108,6 +139,7 @@ int controlDDS_SYNC(void*){
 }
 
 void statusLogStartStop(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
     regs->LOG_ERR |= 1 << LOG_ERR_STARTSTOP;
     flushIfnTEST();
@@ -116,6 +148,7 @@ void statusLogStartStop(){
     #endif
 }
 void statusLogStopStop(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
     regs->LOG_ERR |= 1 << LOG_ERR_STOPSTOP;
     flushIfnTEST();
@@ -124,6 +157,7 @@ void statusLogStopStop(){
     #endif
 }
 void statusLogStartStart(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
     regs->LOG_ERR |= 1 << LOG_ERR_STARTSTART;
     flushIfnTEST();
@@ -132,6 +166,7 @@ void statusLogStartStart(){
     #endif
 }
 void statusLogSwitch(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
     regs->LOG_ERR |= 1 << LOG_ERR_SWITCH;
     flushIfnTEST();
@@ -142,11 +177,32 @@ void statusLogSwitch(){
 
 
 void statusLogOverflow(){
+    statusError();
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
     regs->LOG_ERR |= 1 << LOG_ERR_OVERFLOW;
     flushIfnTEST();
     #ifdef DEBUG
     PRINTF("DEBUG: LOG: bank overflow\n\r");
+    #endif
+}
+
+void statusAFEXZero(){
+    statusError();
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    regs->AFE_ERR |= 1 << AFE_ERR_X_CURR_ZERO;
+    flushIfnTEST();
+    #ifdef DEBUG
+    PRINTF("DEBUG: AFE: X current zero\n\r");
+    #endif
+}
+
+void statusAFEYZero(){
+    statusError();
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    regs->AFE_ERR |= 1 << AFE_ERR_Y_CURR_ZERO;
+    flushIfnTEST();
+    #ifdef DEBUG
+    PRINTF("DEBUG: AFE: Y current zero\n\r");
     #endif
 }
 
