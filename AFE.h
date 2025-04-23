@@ -20,15 +20,7 @@ typedef struct{
 typedef struct{
     uint32_t ctrl_reg;
     uint32_t stat_reg;
-    uint32_t X_Sigma_I;
-    uint32_t X_Sigma_Q;
-    uint32_t X_Delta_I;
-    uint32_t X_Delta_Q;
-    uint32_t Y_Sigma_I;
-    uint32_t Y_Sigma_Q;
-    uint32_t Y_Delta_I;
-    uint32_t Y_Delta_Q;
-    uint32_t Reserved[4];
+    uint32_t channel[12];
     uint32_t nope_1[18];
 } ADCregs;
 
@@ -51,20 +43,24 @@ typedef struct{
     ADCregs    ADC;
 } AFERegs;
 
+int32_t ADCGetChannel(unsigned int ch);
 int32_t ADCGetX();
 int32_t ADCGetY();
-void    ADCSetMx(int32_t Mx); 
-void    ADCSetMy(int32_t My);
+float   ADCGetXF();
+float   ADCGetYF();
 
 void DDSSetFreqHz(unsigned int ch, float new_freq);
 void DDSSetFreq(unsigned int ch, uint32_t new_freq);
 void DDSSetInitPhaseRad(unsigned int ch, float new_phase);
 void DDSSetInitPhase(unsigned int ch, uint32_t new_phase);
-void DDSEnable(unsigned int ch);
-void DDSDisable(unsigned int ch);
+void DDSEnableOne(unsigned int ch);
+void DDSDisableOne(unsigned int ch);
+void DDSSetEnable(uint32_t chs);
 int  DDSEnabled(unsigned int ch);
 void DDSSetupPhAdj(unsigned int ch, uint32_t phase, uint32_t pre_delay, uint32_t work_time, uint32_t post_delay);
 void DDSStartPhAdj(unsigned int ch);
+void DDSStopPhAdj(unsigned int ch);
+void DDSSetPhAdj(uint32_t chs);
 int  DDSReadyPhAdj(unsigned int ch);
 uint32_t DDSGetFreq(unsigned int ch);
 uint32_t DDSGetPhase(unsigned int ch);
@@ -73,7 +69,8 @@ float    DDSGetPhaseRad(unsigned int ch);
 
 int AFEDDS_SYNC(void*);
 int AFEEvent(uint32_t event, void*);
-void AFEsetNewBasePtr(AFERegs * base);
+void AFESetNewBasePtr(AFERegs * base);
 void AFEInit();
+void AFEPostInit();
 
 #endif // _AFE_H_

@@ -19,12 +19,24 @@ void schedulerSet(schedulerRecord * app){
 
 void schedulerDDS_SYNC(){
     #ifdef PROFILING
+    static XTime last_call;
+    XTime this_call;
+    XTime *p_this_call = &this_call;
+    XTime_GetTime(p_this_call);
+    uint64_t call_eval;
+    call_eval = (u64) this_call - (u64) last_call;
+    #endif
+    
+    #ifdef PROFILING
+    static uint32_t call_cnt = 0;
     uint64_t time_eval;
     XTime before_test;
     XTime *p_before_test = &before_test;
     XTime after_test;
     XTime *p_after_test = &after_test;
-    TM_PRINTF("DDS_SYNC time: ");
+    if(call_cnt % 1000 == 0){ 
+        PRINTF("DDS_SYNC time: %lu ", call_eval);
+    }
     #endif
     for(size_t i = 0; i < schedulerCnt; i ++){
         if(schedulerInfo[i].DDS_SYNCCallback != NULL) {
@@ -37,12 +49,15 @@ void schedulerDDS_SYNC(){
             #ifdef PROFILING
             XTime_GetTime(p_after_test);
             time_eval = (u64) after_test - (u64) before_test;
-            TM_PRINTF("%s:%lu ", schedulerInfo[i].name, time_eval);
+
+            if(call_cnt % 1000 == 0){
+                PRINTF("%s:%lu ", schedulerInfo[i].name, time_eval);
+            }
             #endif
 
             #ifdef DEBUG
             if(exitCode != 0){
-                TM_PRINTF("%s DDS_SYNC callback exit with code %d\n\r", schedulerInfo[i].name, exitCode);
+                PRINTF("%s DDS_SYNC callback exit with code %d\n\r", schedulerInfo[i].name, exitCode);
             }
             #else
             (void)exitCode;
@@ -50,7 +65,11 @@ void schedulerDDS_SYNC(){
         }
     }
     #ifdef PROFILING
-    TM_PRINTF("\n\r");
+    if(call_cnt % 1000 == 0){
+        PRINTF("\n\r");
+    }
+    call_cnt++;
+    last_call = this_call;
     #endif
 }
 
@@ -61,7 +80,7 @@ void schedulerEvent(uint32_t ev){
     XTime *p_before_test = &before_test;
     XTime after_test;
     XTime *p_after_test = &after_test;
-    TM_PRINTF("EVENT 0x%x time: ", ev);
+    //PRINTF("EVENT 0x%x time: ", ev);
     #endif
     for(size_t i = 0; i < schedulerCnt; i ++){
         #ifdef PROFILING
@@ -72,7 +91,7 @@ void schedulerEvent(uint32_t ev){
             int exitCode = schedulerInfo[i].eventCallback(ev, schedulerInfo[i].appData);
             #ifdef DEBUG
             if(exitCode != 0){
-                TM_PRINTF("%s callback on event %d exit with code %d\n\r", schedulerInfo[i].name, ev, exitCode);
+                //PRINTF("%s callback on event %d exit with code %d\n\r", schedulerInfo[i].name, ev, exitCode);
             }
             #else
             (void)exitCode;
@@ -82,10 +101,10 @@ void schedulerEvent(uint32_t ev){
         #ifdef PROFILING
         XTime_GetTime(p_after_test);
         time_eval = (u64) after_test - (u64) before_test;
-        TM_PRINTF("%s:%lu ", schedulerInfo[i].name, time_eval);
+        //PRINTF("%s:%lu ", schedulerInfo[i].name, time_eval);
         #endif
     }
     #ifdef PROFILING
-    TM_PRINTF("\n\r");
+    //PRINTF("\n\r");
     #endif
 }
