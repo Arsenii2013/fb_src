@@ -7,6 +7,8 @@
 #include "PSPL.h"
 #include "AFE_emulator.h"
 #include "ev_seq.h"
+#include "feedback.h"
+#include "mrf.h"
 
 #ifdef TEST
 #include "test_gen.h"
@@ -14,6 +16,7 @@
 
 #ifndef TEST
 #include "xil_cache.h"    
+#include "xil_mmu.h"    
 #endif
 
 int DDS_SYNCPrint(void *){
@@ -48,6 +51,14 @@ void PCIELoggerSetup(){
 }
 #endif
 
+void SCUInit(){
+    Xil_SetTlbAttributes(0xFFF00000,0x15DE6);
+}
+
+void delayUs(){
+    for(int i = 0; i < 333; i ++){};
+}
+
 int main()
 {
     cyclicBuffer ev_buff = {.size = 0, .start = 0, .data = {0}};
@@ -64,8 +75,9 @@ int main()
     
     init_platform();
     PRINTF("cpu2 pwr on\n\r");
+    PRINTF("allo\n\r");
     initPStoPL();
-    TM_PRINTF("start\n\r");
+    SCUInit();
     #ifdef DEBUG
     volatile uint32_t tmp = readEvent();
     PRINTF("%d\n\r", tmp);
@@ -74,20 +86,22 @@ int main()
 
     initSCR();
     loggerInit();
+    MRFInit();
     #ifndef TEST
     //DDS_SYNCCacheFlush(NULL);
     #endif
 
     schedulerRecord apps[] = {
         #ifndef DEBUG
-        {.name="print", .DDS_SYNCCallback=DDS_SYNCPrint, .eventCallback=eventPrintNZero, .appData=NULL}, 
+        //{.name="print", .DDS_SYNCCallback=DDS_SYNCPrint, .eventCallback=eventPrintNZero, .appData=NULL}, 
         #endif
         {.name="control", .DDS_SYNCCallback=controlDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
         //{.name="print", .DDS_SYNCCallback=NULL, .eventCallback=eventPrintNZero, .appData=NULL}, 
         
         {.name="logger", .DDS_SYNCCallback=loggerDDS_SYNC, .eventCallback=loggerEvent, .appData=NULL}, 
+        //{.name="delay", .DDS_SYNCCallback=delayUs, .eventCallback=NULL, .appData=NULL}, 
         //{.name="AFEEmul", .DDS_SYNCCallback=AFEEmulDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
-        {.name="app", .DDS_SYNCCallback=DDS_SYNCApp, .eventCallback=eventApp, .appData=NULL}, 
+        {.name="feedback", .DDS_SYNCCallback=feedbackDDS_SYNC, .eventCallback=feedbackEvent, .appData=NULL}, 
         {.name="AFE", .DDS_SYNCCallback=AFEDDS_SYNC, .eventCallback=AFEEvent, .appData=NULL}, 
         #ifndef TEST
         //{.name="stop", .DDS_SYNCCallback=stopDDS_SYNC, .eventCallback=NULL, .appData=NULL}, 
