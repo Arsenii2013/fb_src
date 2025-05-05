@@ -7,7 +7,8 @@
 #define M_PI           3.14159265358979323846  /* pi */
 #define FP_FRAC        17
 #define FP_INT         15
-#define FP_EPSILON     0x00280000
+#define FLOAT_EPSILON 0.0001f // Volts
+#define FP_EPSILON (int32_t)((float)(FLOAT_EPSILON / 3.3f) * (1U << (14 + FP_FRAC)))
 
 #define CAL
 
@@ -59,12 +60,24 @@ int32_t ADCGetChannel(unsigned int ch){
 }
 
 int32_t ADCGetX(){
-    int32_t deltaI = ADCGetChannel(0);
-    int32_t deltaQ = ADCGetChannel(1);
-    int32_t sigmaI = ADCGetChannel(2);
-    int32_t sigmaQ = ADCGetChannel(3);
-    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
-    int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
+    int32_t XmI = ADCGetChannel(0);
+    int32_t XmQ = ADCGetChannel(1);
+    int32_t XpI = ADCGetChannel(2);
+    int32_t XpQ = ADCGetChannel(3);
+    int32_t Xm  = (int32_t)sqrt_i64((int64_t)XmI * (int64_t)XmI + (int64_t)XmQ * (int64_t)XmQ);
+    int32_t Xp  = (int32_t)sqrt_i64((int64_t)XpI * (int64_t)XpI + (int64_t)XpQ * (int64_t)XpQ);
+
+    int sign = 1;
+    if(Xp < 0 && Xm < 0){
+        sign = -1;
+    }
+    if((Xp < 0 && Xm > 0) || (Xp > 0 && Xm < 0)){
+        statusAFEXSign();
+        return 0;
+    }
+
+    int32_t sigma = sign * (Xp + Xm);
+    int32_t delta = sign * (Xp - Xm);
     if(sigma < FP_EPSILON){
         statusAFEXZero();
         return 0;
@@ -72,37 +85,10 @@ int32_t ADCGetX(){
     int64_t delta64 = (int64_t)delta << FP_FRAC;
     int32_t div = delta64 / sigma ;
 
-    int32_t sign;
-    if((sigma > 0 && delta > 0) || (sigma < 0 && delta < 0)) {
-        sign = 1;
-    } else {
-        sign = -1;
-    }
-
-    return sign * div;
+    return div;
 }
 int32_t ADCGetY(){
-    int32_t deltaI = ADCGetChannel(4);
-    int32_t deltaQ = ADCGetChannel(5);
-    int32_t sigmaI = ADCGetChannel(6);
-    int32_t sigmaQ = ADCGetChannel(7);
-    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
-    int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
-    if(sigma < FP_EPSILON){
-        statusAFEYZero();
-        return 0;
-    }
-    int64_t delta64 = (int64_t)delta << FP_FRAC;
-    int32_t div = delta64 / sigma;
-
-    int32_t sign;
-    if((sigma > 0 && delta > 0) || (sigma < 0 && delta < 0)) {
-        sign = 1;
-    } else {
-        sign = -1;
-    }
-    
-    return sign * div;
+    return 0;
 }
 
 float ADCGetXF(){
