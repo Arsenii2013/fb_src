@@ -31,8 +31,7 @@ void MRFSendDF(int32_t df){
 }
 
 float MRFReadFHz(){
-    // TODO
-    return 0;
+    return (float)MRFReadF() * 1e6 * 150 / (float)(1ULL << 32);
 }
 
 uint32_t MRFReadF(){
