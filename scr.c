@@ -7,12 +7,12 @@
 static volatile statusControlRegisters * REGS_BASE_SCR = (statusControlRegisters *)0xFFFC1000;
 
 
-#define FP_FRAC        17
-#define FP_INT         15
-#define I_OFFS_V -0.02f // Смещение нуля I в вольтах
-#define Q_OFFS_V -0.02f // Смещение нуля Q в вольтах
-#define I_GAIN_F 1.000f // Калибровачный коэффициент I в float
-#define Q_GAIN_F 1.014f // Калибровачный коэффициент Q в float
+#define FP_FRAC        16
+#define FP_INT         16
+#define I_OFFS_V 0.0f // Смещение нуля I в вольтах
+#define Q_OFFS_V 0.0f // Смещение нуля Q в вольтах
+#define I_GAIN_F 1.0f // Калибровачный коэффициент I в float
+#define Q_GAIN_F 1.0f // Калибровачный коэффициент Q в float
 #define I_OFFS (int32_t)((float)(I_OFFS_V / 3.3f) * (1U << (14 + FP_FRAC)))
 #define Q_OFFS (int32_t)((float)(Q_OFFS_V / 3.3f) * (1U << (14 + FP_FRAC)))
 #define I_GAIN (int32_t)(I_GAIN_F * (1 << FP_FRAC))
@@ -30,17 +30,20 @@ void initSCR(){
     REGS_BASE_SCR->AFE_ERR = 0;
     REGS_BASE_SCR->LOG_ERR = 0;
     REGS_BASE_SCR->HP_ERR = 0;
-    REGS_BASE_SCR->RB = 0x3f800000;
-    REGS_BASE_SCR->MX = 0x3f800000;
-    REGS_BASE_SCR->MY = 0x3f800000;
-    REGS_BASE_SCR->GA = 0;
-    REGS_BASE_SCR->GI = 0;
+    REGS_BASE_SCR->fb_coeffs.RB = 1.f;
+    REGS_BASE_SCR->fb_coeffs.R0 = 0.f;
+    REGS_BASE_SCR->fb_coeffs.MX = 1.f;
+    REGS_BASE_SCR->fb_coeffs.MY = 1.f;
+    REGS_BASE_SCR->fb_coeffs.GA = 0.f;
+    REGS_BASE_SCR->fb_coeffs.GI = 0.f;
+    REGS_BASE_SCR->fb_coeffs.GP = 0.f;
+    REGS_BASE_SCR->fb_coeffs.DELAY = 0;
+    REGS_BASE_SCR->fb_coeffs.MAX_DF = 0.5f;
+    REGS_BASE_SCR->fb_coeffs.F_MULT = 1;
     for(int i = 0; i < 12; i ++){
         REGS_BASE_SCR->channelCoeffs[i].offset = i % 2 == 0 ? I_OFFS : Q_OFFS;
         REGS_BASE_SCR->channelCoeffs[i].gain = i % 2 == 0 ? I_GAIN : Q_GAIN;
     }
-    float max_df_float = 0.5;
-    REGS_BASE_SCR->MAX_DF = *(uint32_t*)&max_df_float;
 }
 
 volatile statusControlRegisters * SCRegPtr(){
@@ -192,7 +195,7 @@ void statusAFEXZero(){
     regs->AFE_ERR |= 1 << AFE_ERR_X_CURR_ZERO;
     flushIfnTEST();
     #ifdef DEBUG
-    PRINTF("DEBUG: AFE: X current zero\n\r");
+    PRINTF("DEBUG: AFE: X zero\n\r");
     #endif
 }
 
@@ -202,7 +205,27 @@ void statusAFEYZero(){
     regs->AFE_ERR |= 1 << AFE_ERR_Y_CURR_ZERO;
     flushIfnTEST();
     #ifdef DEBUG
-    PRINTF("DEBUG: AFE: Y current zero\n\r");
+    PRINTF("DEBUG: AFE: Y zero\n\r");
+    #endif
+}
+
+void statusAFEXSign(){
+    statusError();
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    regs->AFE_ERR |= 1 << AFE_ERR_X_SIGN_UNDEFINED;
+    flushIfnTEST();
+    #ifdef DEBUG
+    PRINTF("DEBUG: AFE: X sign\n\r");
+    #endif
+}
+
+void statusAFEYSign(){
+    statusError();
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    regs->AFE_ERR |= 1 << AFE_ERR_Y_SIGN_UNDEFINED;
+    flushIfnTEST();
+    #ifdef DEBUG
+    PRINTF("DEBUG: AFE: Y sign\n\r");
     #endif
 }
 
@@ -218,23 +241,27 @@ uint32_t controlStopEv(){
 
 float controlMaxDF(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(float *)&(regs->MAX_DF);
+    return regs->fb_coeffs.MAX_DF;
 }
 float controlMx(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(float *)&(regs->MX);
+    return regs->fb_coeffs.MX;
 }
 float controlMy(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(float *)&(regs->MY);
+    return regs->fb_coeffs.MY;
 }
 float controlGi(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(float *)&(regs->GI);
+    return regs->fb_coeffs.GI;
 }
 float controlGa(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(float *)&(regs->GA);
+    return regs->fb_coeffs.GA;
+}
+float controlGp(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return regs->fb_coeffs.GP;
 }
 
 int32_t controlOffset(unsigned int i){
@@ -248,5 +275,21 @@ int32_t controlGain(unsigned int i){
 
 float controlGetRB(){
     statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
-    return *(float *)&(regs->RB);
+    return regs->fb_coeffs.RB;
+}
+
+float controlGetR0(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return regs->fb_coeffs.R0;
+}
+
+uint32_t controlGetDelay(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return regs->fb_coeffs.DELAY;
+}
+
+
+uint32_t controlGetFMult(){
+    statusControlRegisters* regs = (statusControlRegisters*) REGS_BASE_SCR;
+    return regs->fb_coeffs.F_MULT;
 }

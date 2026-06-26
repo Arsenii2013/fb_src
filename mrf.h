@@ -2,8 +2,8 @@
 #define _MRF_H_
 #include "main.h"
 
-#define FB_MASTER 0x02
-#define LLRF_MASTER 0x01
+#define FB_MASTER 0x03
+#define LLRF_MASTER 0x00
 #define DF_ADDR 0x00
 #define F_ADDR  0x04
 

@@ -5,9 +5,10 @@
 #include "mrf.h"
 
 #define M_PI           3.14159265358979323846  /* pi */
-#define FP_FRAC        17
-#define FP_INT         15
-#define FP_EPSILON     0x00280000
+#define FP_FRAC        16
+#define FP_INT         16
+#define FLOAT_EPSILON 0.0001f // Volts
+#define FP_EPSILON (int32_t)((float)(FLOAT_EPSILON / 3.3f) * (1U << (14 + FP_FRAC)))
 
 #define CAL
 
@@ -17,7 +18,7 @@ static struct{
     uint32_t inited;
     uint32_t post_init;
     uint32_t DDS_freq;
-} IternalAFEData = {0, 0, 0x1b4e81b};
+} IternalAFEData = {0, 0, 0};
 
 void MFMPrintRegs(){
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
@@ -59,12 +60,24 @@ int32_t ADCGetChannel(unsigned int ch){
 }
 
 int32_t ADCGetX(){
-    int32_t deltaI = ADCGetChannel(0);
-    int32_t deltaQ = ADCGetChannel(1);
-    int32_t sigmaI = ADCGetChannel(2);
-    int32_t sigmaQ = ADCGetChannel(3);
-    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
-    int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
+    int32_t XmI = ADCGetChannel(0);
+    int32_t XmQ = ADCGetChannel(1);
+    int32_t XpI = ADCGetChannel(2);
+    int32_t XpQ = ADCGetChannel(3);
+    int32_t Xm  = (int32_t)sqrt_i64((int64_t)XmI * (int64_t)XmI + (int64_t)XmQ * (int64_t)XmQ);
+    int32_t Xp  = (int32_t)sqrt_i64((int64_t)XpI * (int64_t)XpI + (int64_t)XpQ * (int64_t)XpQ);
+
+    int sign = 1;
+    if(Xp < 0 && Xm < 0){
+        sign = -1;
+    }
+    if((Xp < 0 && Xm > 0) || (Xp > 0 && Xm < 0)){
+        statusAFEXSign();
+        return 0;
+    }
+
+    int32_t sigma = sign * (Xp + Xm);
+    int32_t delta = sign * (Xp - Xm);
     if(sigma < FP_EPSILON){
         statusAFEXZero();
         return 0;
@@ -72,37 +85,35 @@ int32_t ADCGetX(){
     int64_t delta64 = (int64_t)delta << FP_FRAC;
     int32_t div = delta64 / sigma ;
 
-    int32_t sign;
-    if((sigma > 0 && delta > 0) || (sigma < 0 && delta < 0)) {
-        sign = 1;
-    } else {
-        sign = -1;
-    }
-
-    return sign * div;
+    return div;
 }
 int32_t ADCGetY(){
-    int32_t deltaI = ADCGetChannel(4);
-    int32_t deltaQ = ADCGetChannel(5);
-    int32_t sigmaI = ADCGetChannel(6);
-    int32_t sigmaQ = ADCGetChannel(7);
-    int32_t sigma  = (int32_t)sqrt_i64((int64_t)sigmaI * (int64_t)sigmaI + (int64_t)sigmaQ * (int64_t)sigmaQ);
-    int32_t delta  = (int32_t)sqrt_i64((int64_t)deltaI * (int64_t)deltaI + (int64_t)deltaQ * (int64_t)deltaQ);
+    int32_t YmI = ADCGetChannel(4);
+    int32_t YmQ = ADCGetChannel(5);
+    int32_t YpI = ADCGetChannel(6);
+    int32_t YpQ = ADCGetChannel(7);
+    int32_t Ym  = (int32_t)sqrt_i64((int64_t)YmI * (int64_t)YmI + (int64_t)YmQ * (int64_t)YmQ);
+    int32_t Yp  = (int32_t)sqrt_i64((int64_t)YpI * (int64_t)YpI + (int64_t)YpQ * (int64_t)YpQ);
+
+    int sign = 1;
+    if(Yp < 0 && Ym < 0){
+        sign = -1;
+    }
+    if((Yp < 0 && Ym > 0) || (Yp > 0 && Ym < 0)){
+        statusAFEXSign();
+        return 0;
+    }
+
+    int32_t sigma = sign * (Yp + Ym);
+    int32_t delta = sign * (Yp - Ym);
     if(sigma < FP_EPSILON){
-        statusAFEYZero();
+        statusAFEXZero();
         return 0;
     }
     int64_t delta64 = (int64_t)delta << FP_FRAC;
-    int32_t div = delta64 / sigma;
+    int32_t div = delta64 / sigma ;
 
-    int32_t sign;
-    if((sigma > 0 && delta > 0) || (sigma < 0 && delta < 0)) {
-        sign = 1;
-    } else {
-        sign = -1;
-    }
-    
-    return sign * div;
+    return div;
 }
 
 float ADCGetXF(){
@@ -227,10 +238,10 @@ int AFEDDS_SYNC(void*){
         IternalAFEData.inited = initDone_Pin;
     }
 
-    uint32_t DDS_freq = MRFReadF();
-    /*if(DDS_freq == 0){
+    uint32_t DDS_freq = MRFReadF() * controlGetFMult();
+    if(DDS_freq == 0){
         DDS_freq = 0x1b4e81b;
-    }*/
+    }
     if(IternalAFEData.DDS_freq != DDS_freq) {
         DDSSetFreq(0, DDS_freq);
         DDSSetFreq(1, DDS_freq);
@@ -257,6 +268,7 @@ void AFEPostInit(){
 
 void AFEInit(){
     PRINTF("afe init\n\r");
+    PRINTF("%x\n\r", DDSGetFreq(0));
     AFERegs* regs = (AFERegs*) REGS_BASE_AFE;
     regs->SYS.ctrl_reg = 0;
     DDSSetEnable(0);

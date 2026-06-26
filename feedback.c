@@ -14,6 +14,7 @@ static struct{
     int32_t running;
     float g_i;
     float g_a;
+    float g_p;
     float Sr;
     float ra;
     float r_prev;
@@ -37,7 +38,7 @@ int feedbackEvent(uint32_t ev, void*){
 }
 
 void iter(float r){
-    IternalFBData.Sr = IternalFBData.Sr + r * omega_ref * tDDS_SYNC;
+    IternalFBData.Sr = IternalFBData.Sr * (1 - IternalFBData.g_p) + r * omega_ref * tDDS_SYNC * IternalFBData.g_p;
     IternalFBData.ra = IternalFBData.ra - IternalFBData.ra * tDDS_SYNC / thau_I + (r - IternalFBData.r_prev);
     IternalFBData.r_prev = r;
 }
@@ -48,10 +49,18 @@ float getdF(){
 
 
 int feedbackDDS_SYNC(void*){
+    static uint64_t i = 0 ;
     if(IternalFBData.running){
+        i++;
+        if(i < controlGetDelay()){
+            MRFSendDFFrac(0.);
+            return 0;
+        }
+
         float X = ADCGetXF() * controlMx();//, Y = ADCGetYF() * controlMy();
         float r = X;//sqrt(X*X + Y*Y);
         r = r / controlGetRB();
+        r = r - controlGetR0();
         iter(r);
         float df  = getdF();
         float f   = MRFReadFHz();
@@ -69,13 +78,22 @@ int feedbackDDS_SYNC(void*){
             }
         }else{
             MRFSendDFFrac(df);
+            df_in_range = df;
         }
 
-        logFB e = {.X = *(uint32_t *)&X, .f = *(uint32_t *)&f, .df = *(uint32_t *)&df, .df_in_range = *(uint32_t *)&df_in_range};
+        float Srm = IternalFBData.g_i * IternalFBData.Sr, ram = IternalFBData.g_a * IternalFBData.ra, pm = IternalFBData.g_p * IternalFBData.r_prev;
+
+        logFB e = {.X = *(uint32_t *)&X, .R = *(uint32_t *)&r, .f = *(uint32_t *)&f, .df = *(uint32_t *)&df, .df_in_range = *(uint32_t *)&df_in_range,
+                    .Sr = *(uint32_t *)&Srm, .ra = *(uint32_t *)&ram, .p = *(uint32_t *)&pm};
         logg(*(logEntry *) &e);
     }else {
-        IternalFBData.g_a = controlGa();
-        IternalFBData.g_i = controlGi();
+        i=0;
+        IternalFBData.g_a     = controlGa();
+        IternalFBData.g_i     = controlGi();
+        IternalFBData.g_p     = controlGp();
+        IternalFBData.Sr      = 0.;
+        IternalFBData.ra      = 0.;
+        IternalFBData.r_prev  = 0.;
     }
     return 0;
 }
