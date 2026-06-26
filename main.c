@@ -75,7 +75,8 @@ int main()
     
     init_platform();
     PRINTF("cpu2 pwr on\n\r");
-    PRINTF("allo\n\r");
+    PRINTF("%d\n\r", offsetof(statusControlRegisters, fb_coeffs));
+    PRINTF("asdasd %x\n\r", DDSGetFreq(0));
     initPStoPL();
     SCUInit();
     #ifdef DEBUG

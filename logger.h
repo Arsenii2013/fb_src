@@ -57,9 +57,13 @@ typedef struct
     uint32_t desc;
     uint32_t X;
     uint32_t Y;
+    uint32_t R;
     uint32_t df;
     uint32_t df_in_range;
     uint32_t f;
+    uint32_t Sr;
+    uint32_t ra;
+    uint32_t p;
 } logFB;
 
 volatile logRegs * loggerRegPtr();
